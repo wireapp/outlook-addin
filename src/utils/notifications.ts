@@ -2,7 +2,7 @@
 
 import { isMobileDevice } from "./mailbox";
 
-export function showNotification(key, message, type, icon = null, persistent = null) {
+export function showNotification(key, message, type, icon?: string, persistent?: boolean) {
   if (!isMobileDevice()) {
     const notificationMessage = {
       type,
@@ -11,7 +11,7 @@ export function showNotification(key, message, type, icon = null, persistent = n
       persistent,
     };
 
-    Office.context.mailbox.item.notificationMessages.addAsync(
+    Office.context.mailbox.item!.notificationMessages.addAsync(
       key,
       notificationMessage,
       (result) => {
@@ -27,7 +27,7 @@ export function showNotification(key, message, type, icon = null, persistent = n
 
 export function removeNotification(key) {
   if (!isMobileDevice()) {
-    Office.context.mailbox.item.notificationMessages.removeAsync(key, (result) => {
+    Office.context.mailbox.item!.notificationMessages.removeAsync(key, (result) => {
       if (result.status === Office.AsyncResultStatus.Succeeded) {
         console.log(`Notification with key "${key}" removed successfully.`);
       } else {

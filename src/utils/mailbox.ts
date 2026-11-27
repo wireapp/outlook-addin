@@ -113,7 +113,7 @@ export async function appendToBody(item, contentToAppend) {
   }
 }
 
-export async function getLocation(item) {
+export async function getLocation(item): Promise<string> {
   return new Promise((resolve, reject) => {
     const { location } = item;
 

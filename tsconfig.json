@@ -10,6 +10,7 @@
     "moduleResolution": "bundler",
     "noImplicitReturns": true,
     "noUnusedParameters": true,
+    "strictNullChecks": true,
     "outDir": "dist",
     "sourceMap": true,
     "target": "es6",

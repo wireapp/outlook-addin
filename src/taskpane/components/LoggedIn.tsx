@@ -3,7 +3,7 @@ import { Button } from "@fluentui/react-components";
 import type { SelfUser } from "../../types/SelfUser";
 
 interface LoggedInProps {
-  user: SelfUser | null;
+  user: SelfUser;
   onLogout: () => void;
 }
 

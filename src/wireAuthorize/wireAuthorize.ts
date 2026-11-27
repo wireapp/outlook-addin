@@ -189,12 +189,14 @@ async function refreshTokenExchange(): Promise<boolean> {
 
   if (response.ok) {
     const authResult: AuthResult = await response.json();
-    setTokens(authResult.access_token, authResult.refresh_token);
-    return true;
-  } else {
-    removeTokens();
-    return false;
+    if (authResult.access_token) {
+      setTokens(authResult.access_token, authResult.refresh_token);
+      return true;
+    }
   }
+
+  removeTokens();
+  return false;
 }
 
 export async function revokeOauthToken(): Promise<boolean> {
@@ -224,7 +226,7 @@ export async function revokeOauthToken(): Promise<boolean> {
   }
 }
 
-export function isTokenValid(token: string): boolean {
+export function isTokenValid(token: string | null): boolean {
   // null-check
   if (!token) {
     console.error("isTokenValid: token was null", token);
