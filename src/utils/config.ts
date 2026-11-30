@@ -2,5 +2,5 @@
 
 export const config = {
   ...window.config,
-  apiVersion: window.config?.apiVersion || "v5",
+  apiVersion: window.config?.apiVersion || "v19",
 };
