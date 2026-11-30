@@ -57,23 +57,23 @@ export async function setSubject(item, newSubject: string) {
   });
 }
 
-export async function getMeetingTime(item): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const { start } = item;
+export async function getStartTime(item): Promise<Date> {
+  return getTime(item.start, "start");
+}
 
-    start.getAsync(function (asyncResult) {
+export async function getEndTime(item): Promise<Date> {
+  return getTime(item.end, "end");
+}
+
+function getTime(time: Office.Time, name: string): Promise<Date> {
+  return new Promise((resolve, reject) => {
+    time.getAsync(function (asyncResult) {
       if (asyncResult.status !== Office.AsyncResultStatus.Succeeded) {
         console.error(`Action failed with message ${asyncResult.error.message}`);
-        reject(new Error(`Failed to get start time: ${asyncResult.error.message}`));
+        reject(new Error(`Failed to get ${name} time: ${asyncResult.error.message}`));
         return;
       }
-      const locale = Office.context.displayLanguage;
-      const formattedDate = new Date(asyncResult.value).toLocaleString(locale, {
-        year: "numeric",
-        month: "numeric",
-        day: "numeric",
-      });
-      resolve(formattedDate);
+      resolve(asyncResult.value);
     });
   });
 }
