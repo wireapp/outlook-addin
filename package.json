@@ -30,6 +30,7 @@
   },
   "dependencies": {
     "@fluentui/react-components": "^9.55.1",
+    "@wireapp/meetings-integration-core": "git+https://github.com/wireapp/meetings-integration-core.git#6f7e7a081522d7579ee173439204ba550b97be49",
     "cldr-core": "^49.0.0",
     "core-js": "^3.36.0",
     "es6-promise": "^4.2.8",

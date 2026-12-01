@@ -2,8 +2,6 @@ import {
   appendToBody,
   getBody,
   getLocation,
-  getMailboxItemSubject,
-  getMeetingTime,
   getOrganizer,
   getOrganizerOnMobile,
   isMobileDevice,
@@ -13,11 +11,15 @@ import { createMeetingSummary } from "./createMeetingSummary";
 import { setCustomPropertyAsync, getCustomPropertyAsync } from "../utils/customProperties";
 import { showNotification, removeNotification } from "../utils/notifications";
 import { isOutlookCalIntegrationEnabled } from "./isOutlookCalIntegrationEnabled";
-import { createEvent } from "./createEvent";
+import { createMeeting, TimeZoneUnavailableError } from "./createMeeting";
+import { AuthorizationFailedError } from "../wireAuthorize/wireAuthorize";
 import { mailboxItem } from "../commands/commands";
 import type { EventResult } from "../types/EventResult";
 
 let createdMeeting: EventResult;
+
+// At most four build errors, leaving room for Outlook's limit of five notifications per item.
+const MAX_MEETING_ERRORS = 4;
 
 /**
  * Checks if the feature is enabled by calling isOutlookCalIntegrationEnabled.
@@ -43,43 +45,30 @@ async function isFeatureEnabled(): Promise<boolean> {
 }
 
 /**
- * Fetches custom properties from the mailbox item and sets the createdMeeting object if both wireId and wireLink are present.
+ * Fetches custom properties from the mailbox item and sets the createdMeeting object if wireId, wireDomain and wireLink are present.
  *
  * @return {Promise<void>} A promise that resolves when the custom properties are fetched and the createdMeeting object is set.
  */
 async function fetchCustomProperties(): Promise<void> {
   const wireId = await getCustomPropertyAsync(mailboxItem, "wireId");
+  const wireDomain = await getCustomPropertyAsync(mailboxItem, "wireDomain");
   const wireLink = await getCustomPropertyAsync(mailboxItem, "wireLink");
 
-  if (wireId && wireLink) {
-    createdMeeting = { id: wireId, link: wireLink } as EventResult;
+  if (wireId && wireDomain && wireLink) {
+    createdMeeting = { id: wireId, domain: wireDomain, link: wireLink } as EventResult;
   }
 }
 
 /**
- * Modifies the conversation subject by appending the meeting date.
- *
- * @param {string} conversationSubject - The current subject of the conversation.
- * @return {Promise<string>} The modified conversation subject.
- */
-async function modifyConversationName(conversationSubject: string): Promise<string> {
-  const meetingDate = await getMeetingTime(mailboxItem);
-
-  const modifiedSubject = conversationSubject
-    ? `CLDR:: ${conversationSubject}`
-    : `CLDR:: ${meetingDate}`;
-
-  return modifiedSubject;
-}
-
-/**
- * Creates a new meeting by calling the createEvent function with a subject obtained from the mailboxItem.
- * If the eventResult is not null, it sets the createdMeeting object to eventResult, updates the meeting details,
- * and sets the custom properties wireId and wireLink on the mailboxItem.
+ * Creates a new Wire meeting from the appointment details.
+ * On success, it sets the createdMeeting object, updates the meeting details,
+ * and sets the custom properties wireId, wireDomain and wireLink on the mailboxItem.
+ * Otherwise, it shows why the meeting couldn't be created.
  *
  * @return {Promise<void>} A promise that resolves when the new meeting is created and the custom properties are set.
  */
 async function createNewMeeting(): Promise<void> {
+  removeMeetingErrors();
   removeNotification("adding-wire-meeting");
   showNotification(
     "adding-wire-meeting",
@@ -87,19 +76,42 @@ async function createNewMeeting(): Promise<void> {
     Office.MailboxEnums.ItemNotificationMessageType.ProgressIndicator
   );
 
-  let subject = await getMailboxItemSubject(mailboxItem);
-  subject = await modifyConversationName(subject);
-
-  const eventResult = await createEvent(subject);
-
-  if (eventResult) {
-    createdMeeting = eventResult;
-    await updateMeetingDetails(eventResult);
-    await setCustomPropertyAsync(mailboxItem, "wireId", eventResult.id);
-    await setCustomPropertyAsync(mailboxItem, "wireLink", eventResult.link);
-  }
+  const result = await createMeeting(mailboxItem);
 
   removeNotification("adding-wire-meeting");
+
+  if (result.ok === false) {
+    showMeetingErrors(result.errors);
+    return;
+  }
+
+  createdMeeting = { id: result.meetingId.id, domain: result.meetingId.domain, link: result.link };
+  await updateMeetingDetails(createdMeeting);
+  await setCustomPropertyAsync(mailboxItem, "wireId", result.meetingId.id);
+  await setCustomPropertyAsync(mailboxItem, "wireDomain", result.meetingId.domain);
+  await setCustomPropertyAsync(mailboxItem, "wireLink", result.link);
+}
+
+/**
+ * Shows each message from core as its own notification, since a notification holds at most 150 characters.
+ *
+ * @param {string[]} errors - The messages to show.
+ * @return {void}
+ */
+function showMeetingErrors(errors: string[]): void {
+  errors.slice(0, MAX_MEETING_ERRORS).forEach((message, index) => {
+    showNotification(
+      `wire-meeting-error-${index}`,
+      message,
+      Office.MailboxEnums.ItemNotificationMessageType.ErrorMessage
+    );
+  });
+}
+
+function removeMeetingErrors(): void {
+  for (let index = 0; index < MAX_MEETING_ERRORS; index++) {
+    removeNotification(`wire-meeting-error-${index}`);
+  }
 }
 
 /**
@@ -155,6 +167,7 @@ async function handleExistingMeeting(): Promise<void> {
   }
 
   await setCustomPropertyAsync(mailboxItem, "wireId", createdMeeting.id);
+  await setCustomPropertyAsync(mailboxItem, "wireDomain", createdMeeting.domain);
   await setCustomPropertyAsync(mailboxItem, "wireLink", createdMeeting.link);
 }
 
@@ -217,10 +230,17 @@ function handleAddMeetingLinkError(error: Error): void {
   removeNotification("adding-wire-meeting");
   removeNotification("adding-wire-meeting-error");
 
-  if (error.message.includes("authorization failed")) {
+  if (error instanceof AuthorizationFailedError) {
+    removeNotification("auth-failed");
+    showNotification(
+      "auth-failed",
+      "Authorization failed.",
+      Office.MailboxEnums.ItemNotificationMessageType.ErrorMessage
+    );
+  } else if (error instanceof TimeZoneUnavailableError) {
     showNotification(
       "adding-wire-meeting-error",
-      "Authorization failed.",
+      "Unable to read your time zone from Outlook.",
       Office.MailboxEnums.ItemNotificationMessageType.ErrorMessage
     );
   } else {

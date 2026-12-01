@@ -23,8 +23,3 @@ export async function getSelf(): Promise<SelfUser> {
 
   return user;
 }
-
-export async function getTeamId(): Promise<string> {
-  const user = await getSelf();
-  return user.team;
-}

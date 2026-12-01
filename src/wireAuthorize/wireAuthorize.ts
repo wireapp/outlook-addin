@@ -9,9 +9,17 @@ import { showNotification, removeNotification } from "../utils/notifications";
 import { setUserDetails, removeUserDetails } from "../utils/userDetailsStore";
 import { getSelf } from "../calendarIntegration/getSelf";
 
+export class AuthorizationFailedError extends Error {
+  constructor() {
+    super("Authorization failed");
+    this.name = "AuthorizationFailedError";
+  }
+}
+
 export async function fetchWithAuthorizeDialog(
   url: string | URL,
-  options: RequestInit
+  options: RequestInit,
+  returnErrorResponses = false
 ): Promise<Response> {
   try {
     let isAuthenticated = isLoggedIn();
@@ -59,9 +67,9 @@ export async function fetchWithAuthorizeDialog(
             Office.MailboxEnums.ItemNotificationMessageType.ErrorMessage
           );
 
-          throw new Error("Authorization failed");
+          throw new AuthorizationFailedError();
         }
-      } else if (!response.ok) {
+      } else if (!response.ok && !returnErrorResponses) {
         removeNotification("auth-failed");
         showNotification(
           "auth-failed",
@@ -81,7 +89,7 @@ export async function fetchWithAuthorizeDialog(
         Office.MailboxEnums.ItemNotificationMessageType.ErrorMessage
       );
 
-      throw new Error("Authorization failed");
+      throw new AuthorizationFailedError();
     }
   } catch (error) {
     console.error(error);

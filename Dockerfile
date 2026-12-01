@@ -1,5 +1,6 @@
 FROM node:24.20.0-alpine as build
 WORKDIR /app
+RUN apk add --no-cache git
 COPY ./package.json ./package-lock.json /app/
 RUN npm ci
 COPY . /app
