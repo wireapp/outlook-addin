@@ -192,7 +192,7 @@ async function addMeetingLink(event: Office.AddinCommands.Event): Promise<void> 
         const currentBody = await getBody(mailboxItem);
 
         //Needs to be changed if the wire invitation string changes in future
-        const wireInvitationString = "/conversation-join/?key=";
+        const wireInvitationString = "/meeting-join/?key=";
 
         //In some cases the wire invitation link is still present in location after deactiving the addin on mobile, so we can check for it and reuse it.
         if (
