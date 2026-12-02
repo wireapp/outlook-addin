@@ -198,7 +198,7 @@ async function refreshTokenExchange(): Promise<boolean> {
   if (response.ok) {
     const authResult: AuthResult = await response.json();
     if (authResult.access_token) {
-      setTokens(authResult.access_token, authResult.refresh_token);
+      setTokens(authResult.access_token, authResult.refresh_token ?? refreshToken);
       return true;
     }
   }
