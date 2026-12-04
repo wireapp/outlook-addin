@@ -8,11 +8,18 @@
     "jsx": "react",
     "module": "ES2020",
     "moduleResolution": "bundler",
+    "resolveJsonModule": true,
     "noImplicitReturns": true,
     "noUnusedParameters": true,
+    "strictNullChecks": true,
     "outDir": "dist",
+    "rootDir": "src",
     "sourceMap": true,
     "target": "es6",
+    "types": [
+      "office-js",
+      "node"
+    ],
     "lib": [
       "es7",
       "dom"
